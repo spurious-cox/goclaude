@@ -8,7 +8,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-VERSION = '1.6.0'
+VERSION = '1.7.1'
 GO_LOCATIONS = Path.home() / '.go_locations'
 
 def parse_line(line):
@@ -459,6 +459,37 @@ def execute_location(mnemonic):
             print(f"Error: '{mnemonic}' is not a mnemonic, file or directory", file=sys.stderr)
             sys.exit(1)
     
+    execute_entry(loc)
+
+def numbered(args):
+    """'go -n': list with numbers, or act on one of them. args may hold -s and a number."""
+    by_date = any(a in ('-sort', '-s') for a in args)
+    rest = [a for a in args if a not in ('-sort', '-s')]
+    locations = read_locations()
+    locations = sort_locations_by_date(locations) if by_date else sort_locations_alpha(locations)
+    width = len(str(len(locations)))
+    if not rest:
+        for n, loc in enumerate(locations, 1):
+            path_field = f"'{loc['path']}'"
+            padding = max(1, 60 - len(path_field))
+            print(f"{loc['mnemonic']:<12} {n:>{width}}  {path_field}{' ' * padding} "
+                  f"{loc['date']} {loc['type']}", file=sys.stderr)
+        return
+    if len(rest) != 1 or not rest[0].isdigit():
+        print("Usage: go -number [-s] [number]", file=sys.stderr)
+        sys.exit(1)
+    n = int(rest[0])
+    if not 1 <= n <= len(locations):
+        print(f"Error: Number must be from 1 to {len(locations)}", file=sys.stderr)
+        sys.exit(1)
+    loc = locations[n - 1]
+    if loc['mnemonic'].startswith('#'):
+        print(f"Error: Entry {n} ('{loc['mnemonic'].lstrip('#')}') is disabled", file=sys.stderr)
+        sys.exit(1)
+    execute_entry(loc)
+
+def execute_entry(loc):
+    """Do the action for one location, according to its type."""
     path = loc['path']
     type_char = loc['type']
     
@@ -502,7 +533,7 @@ def execute_location(mnemonic):
     elif type_char == 'b':
         subprocess.run(['open', path])
     else:
-        print(f"Error: Unknown type '{type_char}' for {mnemonic}", file=sys.stderr)
+        print(f"Error: Unknown type '{type_char}' for {loc['mnemonic']}", file=sys.stderr)
         sys.exit(1)
 
 def print_help():
@@ -510,20 +541,22 @@ def print_help():
     help_text = """go - Quick location bookmarking and navigation tool
 
 USAGE:
-    go                          List all locations (alphabetical)
-    go mnemonic                 Navigate to or open location
-    go name                     If not a mnemonic: cd to / open that file or directory here
-    go -add|-a [-f] mnemonic path  Add a new location (-f to force if path doesn't exist)
-    go -disable|-d mnemonic     Disable a location (prefix with #)
-    go -repair|-r mnemonic path Update path and re-enable location
-    go -which|-w mnemonic       Show the path for a mnemonic
-    go -quicklook|-q mnemonic   Open location in QuickLook
-    go -find|-fn mnemonic        Open location in Finder
-    go -edit|-e mnemonic        Edit a file location in $EDITOR
-    go -gui|-g                  Browse locations in a Finder-like window (needs
-                                gobrowser.app in /Applications; see README)
-    go -sort|-s                 List locations sorted by date
-    go -help|-h                 Show this help message
+    go                               [List all locations (alphabetical)]
+    go <mnemonic>                    [Navigate to or open location]
+    go name                          [If not a mnemonic: cd to / open that file or directory here]
+    go -add|-a [-f] <mnemonic> path  [Add a new location (-f to force if path doesn't exist)]
+    go -disable|-d <mnemonic>        [Disable a location (prefix with #)]
+    go -repair|-r <mnemonic> path    [Update path and re-enable location]
+    go -which|-w <mnemonic>          [Show the path for a mnemonic]
+    go -quicklook|-q <mnemonic>      [Open location in QuickLook]
+    go -find|-fn <mnemonic>          [Open location in Finder]
+    go -edit|-e <mnemonic>           [Edit a file location in $EDITOR]
+    go -gui|-g                       [Browse locations in a Finder-like window (needs
+                                      gobrowser.app in /Applications; see README)]
+    go -sort|-s                      [List locations sorted by date]
+    go -number|-n [-s]               [Numbered list, by name (-s: by date)]
+    go -number|-n [-s] N             [Do for entry N of that list what 'go <mnemonic>' does]
+    go -help|-h                      [Show this help message]
 
 LOCATION TYPES:
     d - directory (changes to directory)
@@ -541,11 +574,15 @@ EXAMPLES:
     go -q proj                           # Open in QuickLook
     go -d proj                           # Disable the 'proj' mnemonic
     go -r proj ~/projects/newapp         # Repair with new path
+    go -n                                # List with numbers
+    go -n 29                             # Open entry 29
+    go -n -s 3                           # Open the third most recent entry
 
 NOTES:
     - Locations are stored in ~/.go_locations
     - Partial mnemonics work if unambiguous (e.g., 'pro' matches 'projects')
     - Disabled locations (prefixed with #) are ignored in searches
+    - Numbers are positions in the list, so adding a location renumbers those after it
     - -g opens gobrowser.app: a floating window, macOS 11+. Its Add... button
       needs Finder automation permission (System Settings > Privacy & Security
       > Automation); if denied, use Choose Folder...
@@ -566,7 +603,11 @@ def main():
     
     cmd = sys.argv[1]
     
-    if cmd in ['-help', '--help', '-h']:
+    number_flags = ('-number', '-n')
+    if cmd in number_flags or (cmd in ('-sort', '-s') and sys.argv[2:3] and sys.argv[2] in number_flags):
+        numbered([a for a in sys.argv[1:] if a not in number_flags])
+    
+    elif cmd in ['-help', '--help', '-h']:
         print_help()
     
     elif cmd in ['-add', '-a']:
@@ -579,38 +620,38 @@ def main():
             args = args[1:]
         
         if len(args) != 2:
-            print("Usage: go -add [-f] mnemonic /path/to/location", file=sys.stderr)
+            print("Usage: go -add [-f] <mnemonic> /path/to/location", file=sys.stderr)
             sys.exit(1)
         
         add_location(args[0], args[1], force)
     
     elif cmd in ['-disable', '-d']:
         if len(sys.argv) != 3:
-            print("Usage: go -disable mnemonic", file=sys.stderr)
+            print("Usage: go -disable <mnemonic>", file=sys.stderr)
             sys.exit(1)
         disable_location(sys.argv[2])
     
     elif cmd in ['-repair', '-r']:
         if len(sys.argv) != 4:
-            print("Usage: go -repair mnemonic /path/to/location", file=sys.stderr)
+            print("Usage: go -repair <mnemonic> /path/to/location", file=sys.stderr)
             sys.exit(1)
         repair_location(sys.argv[2], sys.argv[3])
     
     elif cmd in ['-which', '-w']:
         if len(sys.argv) != 3:
-            print("Usage: go -which mnemonic", file=sys.stderr)
+            print("Usage: go -which <mnemonic>", file=sys.stderr)
             sys.exit(1)
         which_location(sys.argv[2])
     
     elif cmd in ['-quicklook', '-q']:
         if len(sys.argv) != 3:
-            print("Usage: go -quicklook mnemonic", file=sys.stderr)
+            print("Usage: go -quicklook <mnemonic>", file=sys.stderr)
             sys.exit(1)
         quicklook_location(sys.argv[2])
     
     elif cmd in ['-find', '-fn']:
         if len(sys.argv) != 3:
-            print("Usage: go -find mnemonic", file=sys.stderr)
+            print("Usage: go -find <mnemonic>", file=sys.stderr)
             sys.exit(1)
         find_location(sys.argv[2])
     
@@ -624,7 +665,7 @@ def main():
     
     elif cmd in ['-edit', '-e']:
         if len(sys.argv) != 3:
-            print("Usage: go -edit mnemonic", file=sys.stderr)
+            print("Usage: go -edit <mnemonic>", file=sys.stderr)
             sys.exit(1)
         edit_location(sys.argv[2])
     

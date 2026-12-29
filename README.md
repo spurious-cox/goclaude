@@ -1,4 +1,4 @@
-# goclaude
+# goclaude 1.7.1
 
 A small command-line tool for bookmarking places on your Mac and jumping to
 them with a short name. A bookmark can be a folder, a file, a document, a
@@ -47,20 +47,22 @@ Open a new terminal and run `go -help`.
 go - Quick location bookmarking and navigation tool
 
 USAGE:
-    go                          List all locations (alphabetical)
-    go mnemonic                 Navigate to or open location
-    go name                     If not a mnemonic: cd to / open that file or directory here
-    go -add|-a [-f] mnemonic path  Add a new location (-f to force if path doesn't exist)
-    go -disable|-d mnemonic     Disable a location (prefix with #)
-    go -repair|-r mnemonic path Update path and re-enable location
-    go -which|-w mnemonic       Show the path for a mnemonic
-    go -quicklook|-q mnemonic   Open location in QuickLook
-    go -find|-fn mnemonic       Open location in Finder
-    go -edit|-e mnemonic        Edit a file location in $EDITOR
-    go -gui|-g                  Browse locations in a Finder-like window (needs
-                                gobrowser.app in /Applications; see README)
-    go -sort|-s                 List locations sorted by date
-    go -help|-h                 Show this help message
+    go                               [List all locations (alphabetical)]
+    go <mnemonic>                    [Navigate to or open location]
+    go name                          [If not a mnemonic: cd to / open that file or directory here]
+    go -add|-a [-f] <mnemonic> path  [Add a new location (-f to force if path doesn't exist)]
+    go -disable|-d <mnemonic>        [Disable a location (prefix with #)]
+    go -repair|-r <mnemonic> path    [Update path and re-enable location]
+    go -which|-w <mnemonic>          [Show the path for a mnemonic]
+    go -quicklook|-q <mnemonic>      [Open location in QuickLook]
+    go -find|-fn <mnemonic>          [Open location in Finder]
+    go -edit|-e <mnemonic>           [Edit a file location in $EDITOR]
+    go -gui|-g                       [Browse locations in a Finder-like window (needs
+                                      gobrowser.app in /Applications; see README)]
+    go -sort|-s                      [List locations sorted by date]
+    go -number|-n [-s]               [Numbered list, by name (-s: by date)]
+    go -number|-n [-s] N             [Do for entry N of that list what 'go <mnemonic>' does]
+    go -help|-h                      [Show this help message]
 
 LOCATION TYPES:
     d - directory (changes to directory)

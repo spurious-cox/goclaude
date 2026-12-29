@@ -38,7 +38,7 @@ from AppKit import (
 from Foundation import NSURL, NSNotificationCenter
 from Quartz import QLPreviewView
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.1"
 
 
 def load_go():
